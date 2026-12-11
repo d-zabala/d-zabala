@@ -1,0 +1,19 @@
+name: streamflix-frontend
+
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    environment:
+      BACKEND_HOST_1: ${BACKEND_HOST_1:-192.168.235.11}
+      BACKEND_HOST_2: ${BACKEND_HOST_2:-192.168.235.11}
+    ports:
+      - "${WEB_PORT:-8090}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s

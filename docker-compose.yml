@@ -1,0 +1,116 @@
+name: streamflix-ha
+
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpass}
+      MARIADB_DATABASE: streamflix
+      MARIADB_USER: streamflix
+      MARIADB_PASSWORD: ${DB_PASSWORD:-streamflix}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks:
+      - streamflix_net
+
+  api1:
+    build:
+      context: ./api
+    restart: unless-stopped
+    environment:
+      INSTANCE_ID: api1
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: streamflix
+      DB_PASSWORD: ${DB_PASSWORD:-streamflix}
+      DB_NAME: streamflix
+      NODE_ENV: production
+      CPU_THRESHOLD: ${CPU_THRESHOLD:-70}
+      MEMORY_THRESHOLD: ${MEMORY_THRESHOLD:-80}
+      MEMORY_LIMIT_MB: ${MEMORY_LIMIT_MB:-512}
+      LATENCY_THRESHOLD: ${LATENCY_THRESHOLD:-500}
+      ERROR_RATE_THRESHOLD: ${ERROR_RATE_THRESHOLD:-5}
+      REQUEST_RATE_THRESHOLD: ${REQUEST_RATE_THRESHOLD:-60}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    networks:
+      - streamflix_net
+
+  api2:
+    build:
+      context: ./api
+    restart: unless-stopped
+    environment:
+      INSTANCE_ID: api2
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: streamflix
+      DB_PASSWORD: ${DB_PASSWORD:-streamflix}
+      DB_NAME: streamflix
+      NODE_ENV: production
+      CPU_THRESHOLD: ${CPU_THRESHOLD:-70}
+      MEMORY_THRESHOLD: ${MEMORY_THRESHOLD:-80}
+      MEMORY_LIMIT_MB: ${MEMORY_LIMIT_MB:-512}
+      LATENCY_THRESHOLD: ${LATENCY_THRESHOLD:-500}
+      ERROR_RATE_THRESHOLD: ${ERROR_RATE_THRESHOLD:-5}
+      REQUEST_RATE_THRESHOLD: ${REQUEST_RATE_THRESHOLD:-60}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    networks:
+      - streamflix_net
+
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    environment:
+      BACKEND_HOST_1: api1
+      BACKEND_HOST_2: api2
+    ports:
+      - "${WEB_PORT:-8090}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+      api1:
+        condition: service_started
+      api2:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    networks:
+      - streamflix_net
+
+volumes:
+  db_data:
+
+networks:
+  streamflix_net:
+    driver: bridge

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Streamflix HA: catalogo conectado a la base de datos streamflix con dos APIs y failover automatico.">
+  <title>Streamflix HA · Alta disponibilidad</title>
+  <link rel="stylesheet" href="/css/styles.css?v=6">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" data-view="home" aria-label="Inicio">
+      STREAMFLIX <span>HA</span>
+    </a>
+
+    <nav class="main-nav" aria-label="Navegacion principal">
+      <button class="nav-link active" data-view="home">Inicio</button>
+      <button class="nav-link" data-view="peliculas">Peliculas</button>
+      <button class="nav-link" data-view="series">Series</button>
+      <button class="nav-link" data-view="lista">Mi lista</button>
+      <button class="nav-link" data-view="db">Base de datos</button>
+      <button class="nav-link" data-view="status">Estado</button>
+      <button class="nav-link" data-view="umbrales">Umbrales</button>
+      <button class="nav-link" data-view="control">Control</button>
+    </nav>
+
+    <div class="topbar-right">
+      <label class="search-box">
+        <span class="search-icon">⌕</span>
+        <input id="searchInput" type="search" placeholder="Buscar titulo..." autocomplete="off">
+      </label>
+
+      <div class="profile-box">
+        <span id="profileAvatar" class="avatar">J</span>
+        <select id="profileSelect" aria-label="Seleccionar perfil"></select>
+      </div>
+
+      <span id="servedBy" class="instance-pill" title="Instancia que atendio la ultima peticion">
+        <span class="dot"></span> conectando...
+      </span>
+    </div>
+  </header>
+
+  <div id="failoverBanner" class="failover-banner hidden" role="status">
+    <strong>Alta disponibilidad activa</strong>
+    <span id="failoverText">Una instancia no responde; el trafico se esta atendiendo desde la otra.</span>
+  </div>
+
+  <main class="app-main">
+    <section id="view-home" class="view active">
+      <div id="hero" class="hero is-loading">
+        <div class="hero-shade"></div>
+        <div class="hero-content">
+          <p class="eyebrow">Catalogo conectado a streamflix</p>
+          <h1>Cargando catálogo...</h1>
+          <p class="hero-description">Consultando la base de datos a traves de las dos instancias de API.</p>
+        </div>
+      </div>
+      <div id="homeRows" class="rows"></div>
+    </section>
+
+    <section id="view-peliculas" class="view">
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">Catalogo</p>
+          <h1>Peliculas</h1>
+          <p class="muted">Datos leidos de la tabla <code>peliculas</code>.</p>
+        </div>
+        <div id="movieChips" class="chips"></div>
+      </div>
+      <div id="movieGrid" class="grid"></div>
+    </section>
+
+    <section id="view-series" class="view">
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">Catalogo</p>
+          <h1>Series</h1>
+          <p class="muted">Temporadas y episodios desde la base de datos.</p>
+        </div>
+        <div id="seriesChips" class="chips"></div>
+      </div>
+      <div id="seriesGrid" class="grid"></div>
+    </section>
+
+    <section id="view-lista" class="view">
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">Tu espacio</p>
+          <h1>Mi lista</h1>
+          <p class="muted" id="profileLabel">Selecciona un perfil.</p>
+        </div>
+      </div>
+      <div id="favoritesGrid" class="grid"></div>
+      <div class="section-heading">
+        <h2>Seguir viendo</h2>
+        <span class="muted" id="historyCount"></span>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+
+    <section id="view-db" class="view">
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">Administracion</p>
+          <h1>Base de datos <span class="accent">streamflix</span></h1>
+          <p class="muted">Vista en vivo de las tablas, filas y relaciones del sistema.</p>
+        </div>
+      </div>
+
+      <div id="dbStats" class="stats-grid"></div>
+
+      <div class="db-layout">
+        <aside class="panel table-list-panel">
+          <div class="panel-head">
+            <h2>Tablas</h2>
+            <span class="muted" id="tableCount"></span>
+          </div>
+          <div id="tableList" class="table-list"></div>
+        </aside>
+
+        <div class="panel table-panel">
+          <div class="panel-head">
+            <h2 id="tableTitle">Selecciona una tabla</h2>
+            <span class="muted" id="tableMeta"></span>
+          </div>
+          <div class="table-scroll">
+            <table id="tablePreview">
+              <thead></thead>
+              <tbody>
+                <tr><td class="empty-cell">Elige una tabla para ver sus registros.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-status" class="view">
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">Alta disponibilidad</p>
+          <h1>Estado del sistema</h1>
+          <p class="muted">Dos APIs detras de Nginx, una base de datos compartida y failover automatico.</p>
+        </div>
+        <button id="refreshStatus" class="button ghost" type="button">Actualizar ahora</button>
+      </div>
+
+      <div id="statusGrid" class="status-grid"></div>
+
+      <div class="status-columns">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Historial de eventos</h2>
+            <span class="muted">Cambios de estado detectados</span>
+          </div>
+          <div id="failoverLog" class="log"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Simular una falla</h2>
+          </div>
+          <p class="muted small">Deten una instancia y observa como Nginx redirige el trafico a la otra sin detener el frontend.</p>
+          <pre class="code-block"><code>docker compose stop api1
+# El frontend sigue funcionando por api2
+docker compose start api1
+
+# Tambien puedes usar el script:
+powershell -ExecutionPolicy Bypass -File .\scripts\demo-failover.ps1</code></pre>
+          <p class="muted small">La base de datos queda en un volumen persistente y no depende de las APIs.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-umbrales" class="view">
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">Observabilidad</p>
+          <h1>Umbrales de los servidores</h1>
+          <p class="muted">CPU, memoria, latencia, tasa de peticiones y errores de cada instancia, comparados contra sus umbrales.</p>
+        </div>
+        <div class="head-actions">
+          <button id="refreshMetrics" class="button ghost" type="button">Actualizar</button>
+          <button id="toggleMetricsPoll" class="button ghost" type="button">Pausar monitoreo</button>
+        </div>
+      </div>
+
+      <div id="metricsSummary" class="metrics-summary"></div>
+
+      <div class="panel thresholds-panel">
+        <div class="panel-head">
+          <h2>Comparativa de instancias</h2>
+          <span class="muted" id="metricsUpdated">Esperando datos...</span>
+        </div>
+        <div id="thresholdsTableWrap" class="table-scroll">
+          <table id="thresholdsTable" class="thresholds-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="thresholdGrid" class="threshold-grid"></div>
+    </section>
+
+    <section id="view-control" class="view">
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">Simulacion</p>
+          <h1>Control del balanceo de carga</h1>
+          <p class="muted">Provoca fallas simuladas, reinicia metricas y genera trafico para ver como Nginx reparte las peticiones.</p>
+        </div>
+        <button id="refreshControl" class="button ghost" type="button">Actualizar estado</button>
+      </div>
+
+      <div class="control-layout">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Instancias</h2>
+            <span class="muted">Falla simulada a nivel de aplicacion</span>
+          </div>
+          <div id="controlInstances" class="control-instances"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Modo de balanceo</h2>
+            <span class="muted">Solo afecta las pruebas de carga</span>
+          </div>
+          <div class="control-body">
+            <div id="balanceModes" class="mode-buttons">
+              <button class="mode-button active" type="button" data-balance-mode="auto">Automatico (Nginx)</button>
+              <button class="mode-button" type="button" data-balance-mode="api1">Forzar api1</button>
+              <button class="mode-button" type="button" data-balance-mode="api2">Forzar api2</button>
+            </div>
+            <p class="muted small" id="balanceHint">El trafico se envia al balanceador y Nginx elige la instancia.</p>
+
+            <div class="form-grid">
+              <label>
+                <span>Peticiones</span>
+                <input id="loadCount" type="number" min="1" max="500" value="40">
+              </label>
+              <label>
+                <span>Concurrencia</span>
+                <input id="loadConcurrency" type="number" min="1" max="30" value="8">
+              </label>
+              <label>
+                <span>Recurso</span>
+                <select id="loadPath">
+                  <option value="/catalogo">/catalogo</option>
+                  <option value="/peliculas">/peliculas</option>
+                  <option value="/series">/series</option>
+                  <option value="/dashboard">/dashboard</option>
+                  <option value="/admin/tablas">/admin/tablas</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="hero-actions">
+              <button id="runLoad" class="button" type="button">Ejecutar prueba de carga</button>
+              <button id="resetMetrics" class="button ghost" type="button">Reiniciar metricas</button>
+            </div>
+
+            <div id="loadProgress" class="load-progress hidden">
+              <div class="bar"><span></span></div>
+              <p class="muted small" id="loadProgressText"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel load-panel">
+        <div class="panel-head">
+          <h2>Resultado de la ultima prueba</h2>
+          <span class="muted" id="loadSummary">Sin pruebas ejecutadas</span>
+        </div>
+        <div id="loadResults" class="load-results">
+          <p class="muted small">Ejecuta una prueba para ver la distribucion entre api1 y api2.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span>Streamflix HA · Node.js + Nginx + MariaDB</span>
+    <span>Datos de la base <code>streamflix</code> de XAMPP</span>
+  </footer>
+
+  <div id="detailModal" class="modal hidden" aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" type="button" data-close-modal aria-label="Cerrar">×</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/js/app.js?v=6"></script>
+</body>
+</html>

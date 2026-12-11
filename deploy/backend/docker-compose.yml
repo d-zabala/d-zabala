@@ -1,0 +1,62 @@
+name: streamflix-backend
+
+services:
+  api1:
+    build:
+      context: ../..
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    environment:
+      INSTANCE_ID: api1
+      PORT: 3000
+      DB_HOST: ${DB_HOST:-192.168.235.12}
+      DB_PORT: 3306
+      DB_USER: streamflix
+      DB_PASSWORD: ${DB_PASSWORD:-streamflix}
+      DB_NAME: streamflix
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      NODE_ENV: production
+      CPU_THRESHOLD: ${CPU_THRESHOLD:-70}
+      MEMORY_THRESHOLD: ${MEMORY_THRESHOLD:-80}
+      MEMORY_LIMIT_MB: ${MEMORY_LIMIT_MB:-512}
+      LATENCY_THRESHOLD: ${LATENCY_THRESHOLD:-500}
+      ERROR_RATE_THRESHOLD: ${ERROR_RATE_THRESHOLD:-5}
+      REQUEST_RATE_THRESHOLD: ${REQUEST_RATE_THRESHOLD:-60}
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
+  api2:
+    build:
+      context: ../..
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    environment:
+      INSTANCE_ID: api2
+      PORT: 3000
+      DB_HOST: ${DB_HOST:-192.168.235.12}
+      DB_PORT: 3306
+      DB_USER: streamflix
+      DB_PASSWORD: ${DB_PASSWORD:-streamflix}
+      DB_NAME: streamflix
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      NODE_ENV: production
+      CPU_THRESHOLD: ${CPU_THRESHOLD:-70}
+      MEMORY_THRESHOLD: ${MEMORY_THRESHOLD:-80}
+      MEMORY_LIMIT_MB: ${MEMORY_LIMIT_MB:-512}
+      LATENCY_THRESHOLD: ${LATENCY_THRESHOLD:-500}
+      ERROR_RATE_THRESHOLD: ${ERROR_RATE_THRESHOLD:-5}
+      REQUEST_RATE_THRESHOLD: ${REQUEST_RATE_THRESHOLD:-60}
+    ports:
+      - "3001:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
